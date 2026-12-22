@@ -75,16 +75,28 @@ public final class AE2NEICraftingBridge {
         }
         try {
             if (Boolean.TRUE.equals(HALTED.get())) return false;
-            Object overlay = Reflect.call(ref, "getOverlayHandler", gui);
-            boolean supported = Reflect.is(overlay, "appeng.integration.modules.NEIHelpers.NEICraftingHandler")
-                || (overlay != null && overlay.getClass().getName().equals("com.github.vfyjxf.nee.nei.NEECraftingTerminalHandler"));
-            if (!supported) {
+            Object handler = Reflect.get(ref, "handler");
+            if (!supportsTerminalRecipe(handler, ref, gui)) {
                 notifyUnsupported(ref, gui);
                 return false;
             }
-            return Reflect.call(Reflect.get(ref, "handler"), "getResultStack", Reflect.get(ref, "recipeIndex")) != null;
+            return Reflect.call(handler, "getResultStack", Reflect.get(ref, "recipeIndex")) != null;
         } catch (Exception e) { report("canCraft", e); return false; }
     }
+
+    private static boolean supportsTerminalRecipe(Object handler, Object ref, Object gui) throws Exception {
+        // NEI looks up overlays by the exact GUI class. The bridge packs workbench recipes directly through AE2.
+        try {
+            Object id = Reflect.call(handler, "getOverlayIdentifier");
+            if ("crafting".equals(id) || "crafting2x2".equals(id)) return true;
+        } catch (NoSuchMethodException ignored) {
+            // Older custom handlers may expose only the registered terminal overlay.
+        }
+        Object overlay = Reflect.call(ref, "getOverlayHandler", gui);
+        return Reflect.is(overlay, "appeng.integration.modules.NEIHelpers.NEICraftingHandler")
+            || (overlay != null && overlay.getClass().getName().equals("com.github.vfyjxf.nee.nei.NEECraftingTerminalHandler"));
+    }
+
     public static boolean craft(final Object ref, final Object gui, final int amount) {
         COMPLETED.remove();
         if (!isCraftingTerm(gui)) {

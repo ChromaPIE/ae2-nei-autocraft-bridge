@@ -17,8 +17,8 @@ An ignored `.local-paths.json` may supply `server_root`, `libraries` and `jdk` i
 ## Checks
 
 ```powershell
-py -3 -B tests/verify.py --bridge "dist/release-1.1.8/ae2-nei-autocraft-bridge-1.1.8.jar" --nei "path/to/NotEnoughItems.jar" --ae2 "path/to/appliedenergistics2.jar"
-py -3 -B tests/headless.py --bridge "dist/release-1.1.8/ae2-nei-autocraft-bridge-1.1.8.jar" --nei "path/to/NotEnoughItems.jar"
+py -3 -B tests/verify.py --bridge "dist/release-1.1.9/ae2-nei-autocraft-bridge-1.1.9.jar" --nei "path/to/NotEnoughItems.jar" --ae2 "path/to/appliedenergistics2.jar"
+py -3 -B tests/headless.py --bridge "dist/release-1.1.9/ae2-nei-autocraft-bridge-1.1.9.jar" --nei "path/to/NotEnoughItems.jar"
 ```
 
 Set the same path environment variables as above and point `AE2NEI_CLIENT_MODS` at the client mods directory. This is a small JVM check of the four transformed classes, bounded protocol/NBT decoding, cancellation and successor queue handling, inventory capacity, snapshot consumption, reflection caching and log throttling. It does not launch Minecraft.
@@ -65,7 +65,7 @@ The 1.1.4 candidate passed 52 lightweight assertions on each of the three depend
 
 ## 1.1.5 recipe notice
 
-The unsupported-recipe notice is triggered only when the NEI worker attempts a recipe that lacks a supported terminal overlay. Inventory-satisfied recipes do not reach this check. A thread-local limit permits one notice per chain, and the chat message is queued onto the client tick thread. It uses the actual output name and recipe handler name with the packaged English/Chinese translation; it does not change recipe selection or inventory handling.
+The ME terminal accepts NEI's `crafting` and `crafting2x2` identifiers directly. Other handlers can qualify through the registered AE2 or NEE terminal overlay. The bridge validates the grid before packing ingredients, and the server checks the actual output and quantity. The worker queues one unsupported-recipe notice per chain on the client tick thread, using the output name and bookmarked recipe handler name.
 
 The candidate passed 55 lightweight assertions for each of the three dependency combinations and 61 isolated RC1 native assertions. The native routing regression also exercises `RecipeChainIterator.updateInventory()` and `next()` to ensure existing intermediates remain intermediates. Actual chat display in the client and large-network TPS remain pending gameplay acceptance.
 

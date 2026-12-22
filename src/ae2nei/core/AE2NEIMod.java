@@ -14,7 +14,7 @@ import java.util.Map;
     dependencies = "after:NotEnoughItems;after:appliedenergistics2"
 )
 public class AE2NEIMod {
-    static final String VERSION = "1.1.8";
+    static final String VERSION = "1.1.9";
 
     @NetworkCheckHandler
     public boolean compatible(Map<String, String> remote, Side side) {

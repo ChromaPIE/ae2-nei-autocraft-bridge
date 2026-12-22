@@ -49,7 +49,7 @@
 | NEI | `2.8.145-GTNH`、`2.8.159-GTNH`、`2.8.171-GTNH`、`2.8.176-GTNH`、`2.8.178-GTNH` |
 | NotEnoughEnergistics | `1.7.45`、`1.7.50`、`1.8.0` |
 
-游戏内实测覆盖 GTNH 2.9.0-RC-1、2.9.0 与 2.9.2；AE2 `rv3-beta-1082-GTNH`、NEI `2.8.159-GTNH` 与 GTNH 2.9.1 已完成钩子兼容检查。GTNH 2.9.3 使用 1.1.8，已通过实际 NEI 和 AE2 JAR 的钩子检查及轻量 JVM 合成链回归。其他 AE2 / NEI 分支或版本未必兼容。各版本的改动见 [CHANGELOG](CHANGELOG.md)。
+游戏内实测覆盖 GTNH 2.9.0-RC-1、2.9.0 与 2.9.2；AE2 `rv3-beta-1082-GTNH`、NEI `2.8.159-GTNH` 与 GTNH 2.9.1 已完成钩子兼容检查。GTNH 2.9.3 使用 1.1.9，已通过实际 NEI 和 AE2 JAR 的钩子检查及轻量 JVM 合成链回归。其他 AE2 / NEI 分支或版本未必兼容。各版本的改动见 [CHANGELOG](CHANGELOG.md)。
 
 ## 反馈问题
 
