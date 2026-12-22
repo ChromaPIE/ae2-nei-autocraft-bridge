@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.8
+
+- 适配 GTNH 2.9.3 自带的 NEI 2.8.178。打开物品栏时可正常加载 NEI，ME 合成终端的书签合成继续使用服务端库存和实际完成数量。
+- 构建时可指定新版 GTNH 的 RetroFuturaBootstrap JAR，并移除对旧版 NEI JAR 的编译依赖。
+
 ## 1.1.7 — 2026-10-17
 
 Second public release. Versions 1.1.2–1.1.6 were internal development builds and were never published; their changes are included here (see the entries below).

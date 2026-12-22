@@ -15,14 +15,18 @@ public class Verify {
     static byte[] bytes(ZipFile z,String path)throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream in=z.getInputStream(z.getEntry(path))){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);}return b.toByteArray();}
     static int calls(ClassNode c,String method){int n=0;for(MethodNode m:(List<MethodNode>)c.methods)for(AbstractInsnNode i=m.instructions.getFirst();i!=null;i=i.getNext())if(i instanceof MethodInsnNode){MethodInsnNode call=(MethodInsnNode)i;if(call.owner.startsWith("ae2nei/")&&call.name.equals(method))n++;}return n;}
     static ClassNode transform(String jar,String name)throws Exception{
-        try(ZipFile z=new ZipFile(jar)){byte[] original=bytes(z,name.replace('.','/')+".class");byte[] output=new AE2NEITransformer().transform(name,name,original);check(!Arrays.equals(original,output),"actual bytes must change: "+name);ClassNode c=new ClassNode();new ClassReader(output).accept(c,0);return c;}
+        try(ZipFile z=new ZipFile(jar)){byte[] original=bytes(z,name.replace('.','/')+".class");byte[] output=new AE2NEITransformer().transform(name,name,original);ClassNode c=new ClassNode();new ClassReader(output).accept(c,0);return c;}
     }
     public static void main(String[] args)throws Exception{
         ClassNode inventory=transform(args[0],"codechicken.nei.recipe.AutoCraftingManager");
-        check(calls(inventory,"appendTerminalInventoryItems")==1,"exact inventory hook");
         ClassNode worker=transform(args[0],"codechicken.nei.recipe.AutoCraftingManager$1");
         check(calls(worker,"canCraft")==1&&calls(worker,"craft")==1&&calls(worker,"beginProcessing")==1&&calls(worker,"recipeReference")==1&&calls(worker,"completedCrafts")==1,"all worker hooks including authoritative completed count must be present");
         ClassNode shortcuts=transform(args[0],"codechicken.nei.api.ShortcutInputHandler");
+        int legacy = calls(inventory,"appendTerminalInventoryItems");
+        int workerInventory = calls(worker,"appendTerminalInventoryItems");
+        int shortcutInventory = calls(shortcuts,"appendTerminalInventoryItems");
+        check((legacy == 1 && workerInventory == 0 && shortcutInventory == 0)
+            || (legacy == 0 && workerInventory == 3 && shortcutInventory == 1),"exact inventory hooks for the installed NEI");
         check(calls(shortcuts,"ignoreInventoryRoot")==1,"Craft Items records root goals before NEI raises satisfied ones");
         ClassNode slot=transform(args[1],"appeng.container.slot.SlotCraftingTerm");
         check(calls(slot,"cap")==1,"native craft cap hook must exist");
@@ -56,18 +60,18 @@ public class Verify {
         check(new String(warnings.toByteArray(),StandardCharsets.UTF_8).split("audit warning",-1).length==2,"twenty repeated errors produce one warning within rate window");
         boundedNbt(); cancellation(); capacity(); goals(); notice(); completedCounts();
         ae2nei.core.AE2NEIMod mod=new ae2nei.core.AE2NEIMod();
-        check(mod.compatible(Collections.singletonMap("ae2neiautocraftbridge","1.1.7"),cpw.mods.fml.relauncher.Side.SERVER),"matching new protocol accepted");
-        check(!mod.compatible(Collections.singletonMap("ae2neiautocraftbridge","1.1.6"),cpw.mods.fml.relauncher.Side.CLIENT),"older bridge peer rejected by version handshake");
+        check(mod.compatible(Collections.singletonMap("ae2neiautocraftbridge","1.1.8"),cpw.mods.fml.relauncher.Side.SERVER),"matching new protocol accepted");
+        check(!mod.compatible(Collections.singletonMap("ae2neiautocraftbridge","1.1.7"),cpw.mods.fml.relauncher.Side.CLIENT),"older bridge peer rejected by version handshake");
         System.out.println("PASS: "+assertions+" bytecode/protocol assertions. Native gameplay is checked separately.");
     }
     static void completedCounts() {
         AE2NEICraftingBridge.beginProcessing();
-        check(AE2NEICraftingBridge.recordCompleted(3,64)&&AE2NEICraftingBridge.completedCrafts()==3,"partial batch consumes the confirmed three crafts, not 64");
-        check(AE2NEICraftingBridge.completedCrafts()==64,"ordinary NEI crafting retains the upstream batch contract");
-        check(AE2NEICraftingBridge.recordCompleted(2,2)&&AE2NEICraftingBridge.completedCrafts()==2,"small final batch counts exactly two crafts");
+        check(AE2NEICraftingBridge.recordCompleted(3,64)&&AE2NEICraftingBridge.completedCrafts(64)==3,"partial batch consumes the confirmed three crafts, not 64");
+        check(AE2NEICraftingBridge.completedCrafts(8)==8,"ordinary NEI crafting retains the scheduled batch size");
+        check(AE2NEICraftingBridge.recordCompleted(2,2)&&AE2NEICraftingBridge.completedCrafts(8)==2,"small final batch counts exactly two crafts");
         check(!AE2NEICraftingBridge.recordCompleted(0,64),"zero completed crafts cannot report progress");
         AE2NEICraftingBridge.recordCompleted(7,64);AE2NEICraftingBridge.beginProcessing();
-        check(AE2NEICraftingBridge.completedCrafts()==64,"new worker execution cannot inherit an old acknowledgement");
+        check(AE2NEICraftingBridge.completedCrafts(64)==64,"new worker execution cannot inherit an old acknowledgement");
         for(int value:new int[]{-1,5}){boolean rejected=false;try{AE2NEICraftingBridge.recordCompleted(value,4);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"invalid confirmed counts rejected");}
     }
     static byte[] gzip(byte[] raw)throws Exception {

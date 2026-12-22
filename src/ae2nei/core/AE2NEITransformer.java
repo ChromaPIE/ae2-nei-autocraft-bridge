@@ -9,6 +9,10 @@ public class AE2NEITransformer implements IClassTransformer {
     private static final String TARGET_AUTO_CRAFTING = "codechicken.nei.recipe.AutoCraftingManager";
     private static final String TARGET_AUTO_CRAFTING_TASK = "codechicken.nei.recipe.AutoCraftingManager$1";
 
+    private static final String BRIDGE = "ae2nei/bridge/AE2NEICraftingBridge";
+    private static final String INVENTORY = "codechicken/nei/ItemStackAmount";
+    private static final String INVENTORY_DESC = "(Lnet/minecraft/client/gui/inventory/GuiContainer;)L" + INVENTORY + ";";
+
     @Override
     public byte[] transform(String name, String transformedName, byte[] basicClass) {
         if (basicClass == null) return null;
@@ -54,22 +58,13 @@ public class AE2NEITransformer implements IClassTransformer {
             MethodNode mn = (MethodNode) obj;
             if ("getInventoryItems".equals(mn.name) &&
                 (mn.access & Opcodes.ACC_STATIC) != 0 &&
-                mn.desc.startsWith("(Lnet/minecraft/client/gui/inventory/GuiContainer;)") &&
-                mn.desc.endsWith("Lcodechicken/nei/ItemStackAmount;")) {
+                INVENTORY_DESC.equals(mn.desc)) {
 
                 for (AbstractInsnNode insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (insn.getOpcode() == Opcodes.ARETURN) {
                         InsnList toInject = new InsnList();
-                        // Stack currently has ItemStackAmount
-                        toInject.add(new VarInsnNode(Opcodes.ALOAD, 0)); // GuiContainer param
-                        toInject.add(new MethodInsnNode(
-                            Opcodes.INVOKESTATIC,
-                            "ae2nei/bridge/AE2NEICraftingBridge",
-                            "appendTerminalInventoryItems",
-                            "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
-                            false
-                        ));
-                        toInject.add(new TypeInsnNode(Opcodes.CHECKCAST, "codechicken/nei/ItemStackAmount"));
+                        toInject.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                        toInject.add(appendTerminalInventory());
                         mn.instructions.insertBefore(insn, toInject);
                         transformed = true;
                     }
@@ -84,7 +79,46 @@ public class AE2NEITransformer implements IClassTransformer {
             return cw.toByteArray();
         }
 
-        throw new IllegalStateException("Unsupported NEI: getInventoryItems hook not found");
+        // NEI 2.8.178 gathers inventory through ItemStackAmount.of at the call sites below.
+        return bytes;
+    }
+
+    private static InsnList appendTerminalInventory() {
+        InsnList hook = new InsnList();
+        hook.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, "appendTerminalInventoryItems",
+            "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false));
+        hook.add(new TypeInsnNode(Opcodes.CHECKCAST, INVENTORY));
+        return hook;
+    }
+
+    private static boolean hookInventoryCall(MethodNode method, MethodInsnNode call) {
+        if (call.getOpcode() != Opcodes.INVOKESTATIC || !INVENTORY.equals(call.owner)
+            || !"of".equals(call.name) || !INVENTORY_DESC.equals(call.desc)) return false;
+
+        // Keep the GUI argument on the stack for the bridge after NEI reads the local inventory.
+        method.instructions.insertBefore(call, new InsnNode(Opcodes.DUP));
+        InsnList hook = new InsnList();
+        hook.add(new InsnNode(Opcodes.SWAP));
+        hook.add(appendTerminalInventory());
+        method.instructions.insert(call, hook);
+        return true;
+    }
+
+    private static AbstractInsnNode previousOpcode(AbstractInsnNode insn) {
+        do { insn = insn.getPrevious(); } while (insn != null && insn.getOpcode() < 0);
+        return insn;
+    }
+
+    private static boolean isBatchDecrement(AbstractInsnNode insn) {
+        if (insn.getOpcode() != Opcodes.LSUB) return false;
+        AbstractInsnNode amount = previousOpcode(insn);
+        if (amount instanceof LdcInsnNode) return Long.valueOf(64L).equals(((LdcInsnNode) amount).cst);
+        if (amount == null || amount.getOpcode() != Opcodes.I2L) return false;
+        AbstractInsnNode field = previousOpcode(amount);
+        if (field == null || field.getOpcode() != Opcodes.GETFIELD) return false;
+        FieldInsnNode batch = (FieldInsnNode) field;
+        return "codechicken/nei/recipe/CraftRampThrottle$Tick".equals(batch.owner)
+            && "crafts".equals(batch.name) && "I".equals(batch.desc);
     }
 
     /** Shift+C raises satisfied root goals after createMasterRoot(); remember the goals as they were before that. */
@@ -98,6 +132,7 @@ public class AE2NEITransformer implements IClassTransformer {
             for (AbstractInsnNode insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode)) continue;
                 MethodInsnNode minsn = (MethodInsnNode) insn;
+                hookInventoryCall(mn, minsn);
                 if (minsn.getOpcode() == Opcodes.INVOKEVIRTUAL && "codechicken/nei/recipe/chain/RecipeChainMath".equals(minsn.owner)
                     && "createMasterRoot".equals(minsn.name) && "()Lcodechicken/nei/recipe/Recipe$RecipeId;".equals(minsn.desc)) {
                     // Stack: [math] -> [math, math] -> [math, rootId] -> [rootId]
@@ -127,6 +162,8 @@ public class AE2NEITransformer implements IClassTransformer {
         boolean transformedCraft = false;
         boolean transformedReference = false;
         int transformedCount = 0;
+        int inventoryCalls = 0;
+        int legacyInventoryCalls = 0;
 
         for (Object obj : cn.methods) {
             MethodNode mn = (MethodNode) obj;
@@ -135,19 +172,20 @@ public class AE2NEITransformer implements IClassTransformer {
                     "ae2nei/bridge/AE2NEICraftingBridge", "beginProcessing", "()V", false));
 
                 for (AbstractInsnNode insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn instanceof LdcInsnNode && Long.valueOf(64L).equals(((LdcInsnNode) insn).cst)) {
-                        AbstractInsnNode next = insn.getNext();
-                        while (next != null && next.getOpcode() < 0) next = next.getNext();
-                        if (next != null && next.getOpcode() == Opcodes.LSUB) {
-                            mn.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC,
-                                "ae2nei/bridge/AE2NEICraftingBridge", "completedCrafts", "()J", false));
-                            transformedCount++;
-                            // set() detaches insn; resume at the replacement's successor.
-                            insn = next;
-                        }
+                    if (isBatchDecrement(insn)) {
+                        mn.instructions.insertBefore(insn, new MethodInsnNode(Opcodes.INVOKESTATIC,
+                            BRIDGE, "completedCrafts", "(J)J", false));
+                        transformedCount++;
                     }
                     if (insn instanceof MethodInsnNode) {
                         MethodInsnNode minsn = (MethodInsnNode) insn;
+                        if (hookInventoryCall(mn, minsn)) {
+                            inventoryCalls++;
+                        } else if (minsn.getOpcode() == Opcodes.INVOKESTATIC
+                            && "codechicken/nei/recipe/AutoCraftingManager".equals(minsn.owner)
+                            && "getInventoryItems".equals(minsn.name) && INVENTORY_DESC.equals(minsn.desc)) {
+                            legacyInventoryCalls++;
+                        }
 
                         if ("codechicken/nei/recipe/RecipeHandlerRef".equals(minsn.owner) && "of".equals(minsn.name)
                             && "(Lcodechicken/nei/recipe/Recipe$RecipeId;)Lcodechicken/nei/recipe/RecipeHandlerRef;".equals(minsn.desc)) {
@@ -194,13 +232,15 @@ public class AE2NEITransformer implements IClassTransformer {
             }
         }
 
-        if (transformedCanCraft && transformedCraft && transformedReference && transformedCount == 1) {
+        if (transformedCanCraft && transformedCraft && transformedReference && transformedCount == 1
+            && (inventoryCalls == 3 && legacyInventoryCalls == 0 || inventoryCalls == 0 && legacyInventoryCalls == 3)) {
             System.out.println("[AE2-NEI-Bridge] Successfully transformed AutoCraftingManager$1 (canCraft=" + transformedCanCraft + ", craft=" + transformedCraft + ")");
             ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             cn.accept(cw);
             return cw.toByteArray();
         }
 
-        throw new IllegalStateException("Unsupported NEI worker: canCraft=" + transformedCanCraft + ", craft=" + transformedCraft + ", reference=" + transformedReference + ", count=" + transformedCount);
+        throw new IllegalStateException("Unsupported NEI worker: canCraft=" + transformedCanCraft + ", craft=" + transformedCraft + ", reference=" + transformedReference + ", count=" + transformedCount
+            + ", inventory=" + inventoryCalls + ", legacy inventory=" + legacyInventoryCalls);
     }
 }

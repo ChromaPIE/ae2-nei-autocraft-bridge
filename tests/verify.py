@@ -1,4 +1,4 @@
-"""Verify exact hooks in the installed RC1 bytecode and the bounded wire protocol."""
+"""Verify exact hooks in the selected NEI and AE2 bytecode and the bounded wire protocol."""
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +8,7 @@ import argparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from project_paths import require_path, jdk_home
+from project_paths import require_path, jdk_home, setting
 JAVA = jdk_home() / 'bin'
 CLIENT = require_path('CLIENT_MODS')
 LIB = require_path('LIBRARIES')
@@ -17,7 +17,7 @@ VERSION = json.loads((ROOT/'mcmod.info').read_text(encoding='utf-8'))[0]['versio
 BRIDGE = ROOT/f'dist/release-{VERSION}/ae2-nei-autocraft-bridge-{VERSION}.jar'
 CP = os.pathsep.join(map(str, [BRIDGE,
     SERVER/'forge-1.7.10-10.13.4.1614-1.7.10-universal.jar',
-    SERVER/'libraries/net/minecraft/launchwrapper/1.15/launchwrapper-1.15.jar',
+    setting('LAUNCHWRAPPER') or SERVER/'libraries/net/minecraft/launchwrapper/1.15/launchwrapper-1.15.jar',
     LIB/'org/ow2/asm/asm/9.7.1/asm-9.7.1.jar', LIB/'org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar',
     LIB/'io/netty/netty-all/4.0.10.Final/netty-all-4.0.10.Final.jar']))
 

@@ -125,11 +125,11 @@ public final class AE2NEICraftingBridge {
         COMPLETED.set(completed);
         return completed > 0;
     }
-    /** Consume one successful native batch acknowledgement; ordinary NEI overlays retain their 64-step contract. */
-    public static long completedCrafts() {
+    /** Consume the server acknowledgement or use NEI's scheduled batch size. */
+    public static long completedCrafts(long scheduled) {
         Integer count = COMPLETED.get();
         COMPLETED.remove();
-        return count == null ? 64L : count.longValue();
+        return count == null ? scheduled : count.longValue();
     }
     /** Recipe outputs live in master-root ingredients; initialItems becomes the iterator's inventory. */
     public static List<Object> goalItems(Object plan) {

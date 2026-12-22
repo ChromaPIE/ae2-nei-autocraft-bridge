@@ -7,23 +7,23 @@ The release JAR contains only `src/ae2nei/` classes, localized assets, the corem
 Use Python 3 and JDK 9 or newer (`javac --release 8`). Supply an installed 1.7.10 / Forge 1614 pack and its libraries:
 
 ```powershell
-py -3 -B build.py --jdk "path/to/jdk" --server-root "path/to/server" --client-mods "path/to/client/mods" --libraries "path/to/launcher/libraries"
+py -3 -B build.py --jdk "path/to/jdk" --server-root "path/to/server" --libraries "path/to/launcher/libraries"
 ```
 
-The default output is `dist/release-<version>/ae2-nei-autocraft-bridge-<version>.jar`; `--output-dir` overrides it. The version comes from `mcmod.info` and must match the mod annotation and network handshake in `AE2NEIMod.java`. The builder requires Forge 1614, launchwrapper 1.15, NEI 2.8.145-GTNH, ASM/ASM-tree 9.7.1 and Netty-all 4.0.10.Final. Paths can also be set with `AE2NEI_SERVER_ROOT`, `AE2NEI_CLIENT_MODS`, `AE2NEI_LIBRARIES`, and `AE2NEI_JDK` (or `JAVA_HOME`). There are no machine-specific defaults.
+The default output is `dist/release-<version>/ae2-nei-autocraft-bridge-<version>.jar`; `--output-dir` overrides it. The version comes from `mcmod.info` and must match the mod annotation and network handshake in `AE2NEIMod.java`. The builder requires Forge 1614, LaunchWrapper 1.15, ASM/ASM-tree 9.7.1 and Netty-all 4.0.10.Final. For a Java 17+ GTNH installation, pass its RetroFuturaBootstrap JAR with `--launchwrapper` or `AE2NEI_LAUNCHWRAPPER`. Paths can also be set with `AE2NEI_SERVER_ROOT`, `AE2NEI_LIBRARIES`, and `AE2NEI_JDK` (or `JAVA_HOME`). There are no machine-specific defaults.
 
-An ignored `.local-paths.json` may supply `server_root`, `client_mods`, `libraries` and `jdk` instead of environment variables. The optional paired installer also accepts `client_root`, `backup_root`, and `maintenance_document`. Keep this file on your machine.
+An ignored `.local-paths.json` may supply `server_root`, `libraries` and `jdk` instead of environment variables. The optional paired installer also accepts `client_root`, `backup_root`, and `maintenance_document`. Keep this file on your machine.
 
 ## Checks
 
 ```powershell
-py -3 -B tests/verify.py --bridge "dist/release-1.1.7/ae2-nei-autocraft-bridge-1.1.7.jar" --nei "path/to/NotEnoughItems.jar" --ae2 "path/to/appliedenergistics2.jar"
-py -3 -B tests/headless.py --bridge "dist/release-1.1.7/ae2-nei-autocraft-bridge-1.1.7.jar" --nei "path/to/NotEnoughItems.jar"
+py -3 -B tests/verify.py --bridge "dist/release-1.1.8/ae2-nei-autocraft-bridge-1.1.8.jar" --nei "path/to/NotEnoughItems.jar" --ae2 "path/to/appliedenergistics2.jar"
+py -3 -B tests/headless.py --bridge "dist/release-1.1.8/ae2-nei-autocraft-bridge-1.1.8.jar" --nei "path/to/NotEnoughItems.jar"
 ```
 
-Set the same path environment variables as above. This is a small JVM check of the four transformed classes, bounded protocol/NBT decoding, cancellation and successor queue handling, inventory capacity, snapshot consumption, reflection caching and log throttling. It does not launch Minecraft.
+Set the same path environment variables as above and point `AE2NEI_CLIENT_MODS` at the client mods directory. This is a small JVM check of the four transformed classes, bounded protocol/NBT decoding, cancellation and successor queue handling, inventory capacity, snapshot consumption, reflection caching and log throttling. It does not launch Minecraft.
 
-`tests/headless.py` runs with a 128 MiB heap and two logical processors. It reads unchanged `RecipeChainMath`, `RecipeChainIterator` and `RestartableTask` classes from the selected NEI JAR and executes the actual original/patched worker batch loop. It also asks the JVM to verify the full transformed worker. Small test-only value types model solid materials and bookmarks; they do not model fluid containers, GT tool damage, native AE2 inventory movement, GUI input, or recipe overlay resolution. The fixtures never enter the mod JAR.
+`tests/headless.py` runs the legacy fixed-batch worker regression with a 128 MiB heap and two logical processors. It reads unchanged `RecipeChainMath`, `RecipeChainIterator` and `RestartableTask` classes from the selected NEI JAR and executes the actual original/patched worker batch loop. It also asks the JVM to verify the full transformed worker. Small test-only value types model solid materials and bookmarks; they do not model fluid containers, GT tool damage, native AE2 inventory movement, GUI input, or recipe overlay resolution. The fixtures never enter the mod JAR.
 
 ## 1.1.7 worker corrections
 

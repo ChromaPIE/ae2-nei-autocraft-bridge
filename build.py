@@ -10,17 +10,18 @@ from project_paths import setting, jdk_home
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 parser = argparse.ArgumentParser(description="Build the standalone bridge JAR")
 parser.add_argument('--server-root', default=setting('SERVER_ROOT'))
-parser.add_argument('--client-mods', default=setting('CLIENT_MODS'))
+parser.add_argument('--client-mods', help=argparse.SUPPRESS)  # Legacy build commands
+parser.add_argument('--launchwrapper', default=setting('LAUNCHWRAPPER'),
+                    help='Path to LaunchWrapper or RetroFuturaBootstrap JAR')
 parser.add_argument('--libraries', default=setting('LIBRARIES'))
 parser.add_argument('--jdk', default=setting('JDK'))
 parser.add_argument('--output-dir')
 args = parser.parse_args()
-for option in ('server_root', 'client_mods', 'libraries'):
+for option in ('server_root', 'libraries'):
     if not getattr(args, option):
         parser.error('Missing --' + option.replace('_', '-') + ' or matching local/environment configuration')
 version = json.loads((Path(PROJECT_DIR) / 'mcmod.info').read_text(encoding='utf-8'))[0]['version']
 SERVER_ROOT = args.server_root
-CLIENT_MODS = args.client_mods
 LIBRARY_ROOT = args.libraries
 JDK_DIR = str(Path(args.jdk) if args.jdk else jdk_home())
 
@@ -28,14 +29,13 @@ JAVAC = os.path.join(JDK_DIR, "bin", "javac.exe")
 JAR = os.path.join(JDK_DIR, "bin", "jar.exe")
 
 forge_jar = os.path.join(SERVER_ROOT, "forge-1.7.10-10.13.4.1614-1.7.10-universal.jar")
-launch_jar = os.path.join(SERVER_ROOT, "libraries", "net", "minecraft", "launchwrapper", "1.15", "launchwrapper-1.15.jar")
+launch_jar = args.launchwrapper or os.path.join(SERVER_ROOT, "libraries", "net", "minecraft", "launchwrapper", "1.15", "launchwrapper-1.15.jar")
 asm_jar = os.path.join(LIBRARY_ROOT, "org", "ow2", "asm", "asm", "9.7.1", "asm-9.7.1.jar")
 asm_tree_jar = os.path.join(LIBRARY_ROOT, "org", "ow2", "asm", "asm-tree", "9.7.1", "asm-tree-9.7.1.jar")
-nei_jar = os.path.join(CLIENT_MODS, "NotEnoughItems-2.8.145-GTNH.jar")
 netty_jar = os.path.join(LIBRARY_ROOT, "io", "netty", "netty-all", "4.0.10.Final", "netty-all-4.0.10.Final.jar")
 
-classpath = os.pathsep.join([forge_jar, launch_jar, asm_jar, asm_tree_jar, nei_jar, netty_jar])
-for dependency in [JAVAC, JAR, forge_jar, launch_jar, asm_jar, asm_tree_jar, nei_jar, netty_jar]:
+classpath = os.pathsep.join([forge_jar, launch_jar, asm_jar, asm_tree_jar, netty_jar])
+for dependency in [JAVAC, JAR, forge_jar, launch_jar, asm_jar, asm_tree_jar, netty_jar]:
     if not Path(dependency).is_file():
         raise SystemExit('Missing build dependency (configure the path options): ' + dependency)
 
